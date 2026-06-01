@@ -776,6 +776,7 @@
                 if (hook.length <= 60) {
                     hook.length = 60;
                     hook.state = 'swinging';
+                    gameState = 'playing';
 
                     if (hook.caughtItem) {
                         const item = hook.caughtItem;
