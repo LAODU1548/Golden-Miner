@@ -1,0 +1,986 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>黄金矿工 Golden Miner</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Microsoft YaHei', sans-serif;
+            overflow: hidden;
+        }
+
+        .game-container {
+            position: relative;
+            width: 800px;
+            height: 600px;
+            background: linear-gradient(180deg, #87CEEB 0%, #E0F6FF 30%, #C4A35A 30%, #8B6914 100%);
+            border-radius: 10px;
+            box-shadow: 0 0 50px rgba(255, 215, 0, 0.3);
+            overflow: hidden;
+        }
+
+        canvas {
+            display: block;
+        }
+
+        .ui-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        .score-board {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background: rgba(0, 0, 0, 0.7);
+            color: #FFD700;
+            padding: 10px 20px;
+            border-radius: 10px;
+            font-size: 18px;
+            border: 2px solid #FFD700;
+        }
+
+        .level-info {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: rgba(0, 0, 0, 0.7);
+            color: #FFD700;
+            padding: 10px 20px;
+            border-radius: 10px;
+            font-size: 18px;
+            border: 2px solid #FFD700;
+        }
+
+        .timer {
+            position: absolute;
+            top: 60px;
+            right: 10px;
+            background: rgba(0, 0, 0, 0.7);
+            color: #FF6B6B;
+            padding: 5px 20px;
+            border-radius: 10px;
+            font-size: 24px;
+            font-weight: bold;
+            border: 2px solid #FF6B6B;
+        }
+
+        .target-score {
+            position: absolute;
+            top: 60px;
+            left: 10px;
+            background: rgba(0, 0, 0, 0.7);
+            color: #90EE90;
+            padding: 5px 20px;
+            border-radius: 10px;
+            font-size: 16px;
+            border: 2px solid #90EE90;
+        }
+
+        .start-screen, .game-over-screen, .level-complete-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            pointer-events: all;
+            z-index: 100;
+        }
+
+        .start-screen h1 {
+            font-size: 56px;
+            color: #FFD700;
+            text-shadow: 0 0 20px rgba(255, 215, 0, 0.8);
+            margin-bottom: 20px;
+            animation: glow 2s ease-in-out infinite alternate;
+        }
+
+        @keyframes glow {
+            from { text-shadow: 0 0 20px rgba(255, 215, 0, 0.8); }
+            to { text-shadow: 0 0 40px rgba(255, 215, 0, 1), 0 0 60px rgba(255, 215, 0, 0.5); }
+        }
+
+        .start-screen p, .game-over-screen p, .level-complete-screen p {
+            color: #fff;
+            font-size: 20px;
+            margin: 10px 0;
+        }
+
+        .btn {
+            margin-top: 30px;
+            padding: 15px 50px;
+            font-size: 24px;
+            background: linear-gradient(135deg, #FFD700, #FFA500);
+            color: #1a1a2e;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s;
+            pointer-events: all;
+        }
+
+        .btn:hover {
+            transform: scale(1.1);
+            box-shadow: 0 0 30px rgba(255, 215, 0, 0.6);
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .shop-panel {
+            position: absolute;
+            bottom: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.8);
+            color: #fff;
+            padding: 10px 20px;
+            border-radius: 10px;
+            font-size: 14px;
+            border: 2px solid #FFD700;
+            text-align: center;
+        }
+
+        .shop-item {
+            display: inline-block;
+            margin: 5px 10px;
+            padding: 5px 15px;
+            background: rgba(255, 215, 0, 0.2);
+            border: 1px solid #FFD700;
+            border-radius: 5px;
+            cursor: pointer;
+            pointer-events: all;
+        }
+
+        .shop-item:hover {
+            background: rgba(255, 215, 0, 0.4);
+        }
+
+        .shop-item.bought {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .instructions {
+            color: #ccc;
+            font-size: 16px;
+            margin-top: 20px;
+            text-align: center;
+            line-height: 1.8;
+        }
+
+        .miner-emoji {
+            font-size: 80px;
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <canvas id="gameCanvas" width="800" height="600"></canvas>
+
+        <div class="ui-overlay">
+            <div class="score-board">💰 金币: <span id="score">0</span></div>
+            <div class="level-info">📊 关卡: <span id="level">1</span></div>
+            <div class="timer">⏱️ <span id="time">60</span>s</div>
+            <div class="target-score">🎯 目标: <span id="target">650</span></div>
+        </div>
+
+        <div class="start-screen" id="startScreen">
+            <div class="miner-emoji">⛏️👷</div>
+            <h1>黄金矿工</h1>
+            <p>Golden Miner</p>
+            <div class="instructions">
+                按 <strong>空格键</strong> 或 <strong>点击鼠标</strong> 释放抓钩<br>
+                抓取金矿、钻石获得金币<br>
+                避开沉重的石头！<br>
+                达到目标分数即可进入下一关
+            </div>
+            <button class="btn" onclick="startGame()">开始游戏</button>
+        </div>
+
+        <div class="game-over-screen hidden" id="gameOverScreen">
+            <div class="miner-emoji">😢</div>
+            <h1 style="color: #FF6B6B; font-size: 48px;">游戏结束</h1>
+            <p>最终得分: <span id="finalScore" style="color: #FFD700; font-size: 32px;">0</span></p>
+            <p>到达关卡: <span id="finalLevel" style="color: #FFD700;">1</span></p>
+            <button class="btn" onclick="restartGame()">重新开始</button>
+        </div>
+
+        <div class="level-complete-screen hidden" id="levelCompleteScreen">
+            <div class="miner-emoji">🎉</div>
+            <h1 style="color: #90EE90; font-size: 48px;">关卡完成!</h1>
+            <p>当前金币: <span id="levelScore" style="color: #FFD700; font-size: 32px;">0</span></p>
+            <p>下一关目标: <span id="nextTarget" style="color: #FFD700;">0</span></p>
+            <div id="shopSection">
+                <p style="color: #FFD700; margin-top: 15px;">💎 商店 💎</p>
+                <div style="margin-top: 10px;">
+                    <div class="shop-item" id="shopLuck" onclick="buyItem('luck')">
+                        🍀 幸运草 ($200)<br><small>增加好东西出现概率</small>
+                    </div>
+                    <div class="shop-item" id="shopStrength" onclick="buyItem('strength')">
+                        💪 强力药剂 ($150)<br><small>拉取速度+30%</small>
+                    </div>
+                    <div class="shop-item" id="shopTime" onclick="buyItem('time')">
+                        ⏰ 时间延长 ($100)<br><small>+15秒</small>
+                    </div>
+                </div>
+            </div>
+            <button class="btn" onclick="nextLevel()" style="margin-top: 20px;">下一关</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // 游戏状态
+        let gameState = 'start'; // start, playing, pulling, levelComplete, gameOver
+        let score = 0;
+        let level = 1;
+        let timeLeft = 60;
+        let targetScore = 650;
+
+        // 矿工位置
+        const miner = {
+            x: 400,
+            y: 80,
+            width: 60,
+            height: 60
+        };
+
+        // 抓钩
+        const hook = {
+            x: 400,
+            y: 100,
+            angle: 0,
+            length: 60,
+            speed: 0.02,
+            state: 'swinging', // swinging, extending, retracting
+            direction: 1,
+            maxLength: 400,
+            caughtItem: null
+        };
+
+        // 物品类型
+        const itemTypes = {
+            gold_small: { name: '小金矿', value: 50, weight: 1, radius: 15, color: '#FFD700', probability: 0.25 },
+            gold_medium: { name: '中金矿', value: 100, weight: 2, radius: 25, color: '#FFD700', probability: 0.20 },
+            gold_large: { name: '大金矿', value: 200, weight: 3, radius: 40, color: '#FFD700', probability: 0.10 },
+            gold_huge: { name: '巨金矿', value: 500, weight: 5, radius: 55, color: '#FFD700', probability: 0.03 },
+            diamond: { name: '钻石', value: 300, weight: 0.5, radius: 12, color: '#00FFFF', probability: 0.08 },
+            stone_small: { name: '小石头', value: 10, weight: 2, radius: 18, color: '#808080', probability: 0.15 },
+            stone_large: { name: '大石头', value: 20, weight: 4, radius: 35, color: '#696969', probability: 0.10 },
+            mystery: { name: '神秘袋', value: 'random', weight: 1, radius: 20, color: '#FF69B4', probability: 0.05 }
+        };
+
+        // 物品数组
+        let items = [];
+
+        // 商店物品
+        let shopItems = {
+            luck: { bought: false, price: 200 },
+            strength: { bought: false, price: 150 },
+            time: { bought: false, price: 100 }
+        };
+
+        let timeBonus = 0;
+        let strengthBonus = 1;
+
+        // 生成物品
+        function generateItems() {
+            items = [];
+            const groundY = 200;
+            const canvasHeight = 600;
+            const canvasWidth = 800;
+
+            // 调整概率（如果有幸运草）
+            let adjustedTypes = { ...itemTypes };
+            if (shopItems.luck.bought) {
+                adjustedTypes.gold_small.probability = 0.20;
+                adjustedTypes.gold_medium.probability = 0.20;
+                adjustedTypes.gold_large.probability = 0.15;
+                adjustedTypes.gold_huge.probability = 0.08;
+                adjustedTypes.diamond.probability = 0.15;
+                adjustedTypes.stone_small.probability = 0.10;
+                adjustedTypes.stone_large.probability = 0.07;
+                adjustedTypes.mystery.probability = 0.05;
+            }
+
+            // 根据关卡增加物品数量
+            const itemCount = 8 + level * 2;
+
+            for (let i = 0; i < itemCount; i++) {
+                const rand = Math.random();
+                let cumulative = 0;
+                let selectedType = null;
+
+                for (let key in adjustedTypes) {
+                    cumulative += adjustedTypes[key].probability;
+                    if (rand < cumulative) {
+                        selectedType = { ...adjustedTypes[key], type: key };
+                        break;
+                    }
+                }
+
+                if (!selectedType) selectedType = { ...adjustedTypes.gold_small, type: 'gold_small' };
+
+                // 随机位置（地面上）
+                const x = 50 + Math.random() * (canvasWidth - 100);
+                const y = groundY + 80 + Math.random() * (canvasHeight - groundY - 150);
+
+                // 确保不重叠太多
+                let overlapping = false;
+                for (let item of items) {
+                    const dist = Math.sqrt((x - item.x) ** 2 + (y - item.y) ** 2);
+                    if (dist < selectedType.radius + item.radius + 10) {
+                        overlapping = true;
+                        break;
+                    }
+                }
+
+                if (!overlapping) {
+                    let value = selectedType.value;
+                    if (selectedType.type === 'mystery') {
+                        value = [50, 100, 200, 500, -100, -50][Math.floor(Math.random() * 6)];
+                    }
+
+                    items.push({
+                        x, y,
+                        ...selectedType,
+                        value: value,
+                        id: i
+                    });
+                }
+            }
+        }
+
+        // 绘制背景
+        function drawBackground() {
+            // 天空
+            const skyGradient = ctx.createLinearGradient(0, 0, 0, 200);
+            skyGradient.addColorStop(0, '#87CEEB');
+            skyGradient.addColorStop(1, '#E0F6FF');
+            ctx.fillStyle = skyGradient;
+            ctx.fillRect(0, 0, 800, 200);
+
+            // 云朵
+            drawCloud(100, 40, 0.8);
+            drawCloud(300, 60, 0.6);
+            drawCloud(600, 30, 1.0);
+            drawCloud(700, 70, 0.5);
+
+            // 地面
+            const groundGradient = ctx.createLinearGradient(0, 200, 0, 600);
+            groundGradient.addColorStop(0, '#C4A35A');
+            groundGradient.addColorStop(0.3, '#B8956A');
+            groundGradient.addColorStop(1, '#8B6914');
+            ctx.fillStyle = groundGradient;
+            ctx.fillRect(0, 200, 800, 400);
+
+            // 地面纹理
+            ctx.strokeStyle = 'rgba(139, 105, 20, 0.3)';
+            ctx.lineWidth = 2;
+            for (let i = 0; i < 20; i++) {
+                const y = 220 + i * 20;
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                for (let x = 0; x < 800; x += 20) {
+                    ctx.lineTo(x, y + Math.sin(x * 0.05 + i) * 5);
+                }
+                ctx.stroke();
+            }
+
+            // 小草
+            for (let i = 0; i < 30; i++) {
+                const x = Math.random() * 800;
+                const y = 205 + Math.random() * 10;
+                drawGrass(x, y);
+            }
+        }
+
+        function drawCloud(x, y, scale) {
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+            ctx.beginPath();
+            ctx.arc(x, y, 20 * scale, 0, Math.PI * 2);
+            ctx.arc(x + 20 * scale, y - 5 * scale, 25 * scale, 0, Math.PI * 2);
+            ctx.arc(x + 45 * scale, y, 20 * scale, 0, Math.PI * 2);
+            ctx.arc(x + 20 * scale, y + 10 * scale, 18 * scale, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        function drawGrass(x, y) {
+            ctx.strokeStyle = '#228B22';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+            ctx.lineTo(x - 3, y - 8);
+            ctx.moveTo(x, y);
+            ctx.lineTo(x + 3, y - 10);
+            ctx.moveTo(x, y);
+            ctx.lineTo(x + 1, y - 6);
+            ctx.stroke();
+        }
+
+        // 绘制矿工
+        function drawMiner() {
+            const x = miner.x;
+            const y = miner.y;
+
+            // 身体
+            ctx.fillStyle = '#4169E1';
+            ctx.fillRect(x - 15, y + 10, 30, 35);
+
+            // 头
+            ctx.fillStyle = '#FDBCB4';
+            ctx.beginPath();
+            ctx.arc(x, y, 18, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 帽子
+            ctx.fillStyle = '#8B4513';
+            ctx.beginPath();
+            ctx.arc(x, y - 5, 20, Math.PI, 0);
+            ctx.fill();
+            ctx.fillRect(x - 25, y - 5, 50, 5);
+
+            // 灯
+            ctx.fillStyle = '#FFD700';
+            ctx.beginPath();
+            ctx.arc(x, y - 8, 6, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#FFFF00';
+            ctx.beginPath();
+            ctx.arc(x, y - 8, 3, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 眼睛
+            ctx.fillStyle = '#000';
+            ctx.beginPath();
+            ctx.arc(x - 6, y + 3, 3, 0, Math.PI * 2);
+            ctx.arc(x + 6, y + 3, 3, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 鼻子
+            ctx.fillStyle = '#F4A460';
+            ctx.beginPath();
+            ctx.arc(x, y + 8, 3, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 嘴巴
+            ctx.strokeStyle = '#000';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(x, y + 12, 6, 0, Math.PI);
+            ctx.stroke();
+
+            // 手臂
+            ctx.strokeStyle = '#FDBCB4';
+            ctx.lineWidth = 8;
+            ctx.beginPath();
+            ctx.moveTo(x - 10, y + 20);
+            ctx.lineTo(x + 5, y + 30);
+            ctx.stroke();
+
+            // 腿
+            ctx.strokeStyle = '#4169E1';
+            ctx.lineWidth = 10;
+            ctx.beginPath();
+            ctx.moveTo(x - 8, y + 45);
+            ctx.lineTo(x - 8, y + 65);
+            ctx.moveTo(x + 8, y + 45);
+            ctx.lineTo(x + 8, y + 65);
+            ctx.stroke();
+
+            // 鞋子
+            ctx.fillStyle = '#8B4513';
+            ctx.fillRect(x - 15, y + 62, 15, 8);
+            ctx.fillRect(x + 2, y + 62, 15, 8);
+        }
+
+        // 绘制抓钩
+        function drawHook() {
+            const startX = miner.x;
+            const startY = miner.y + 30;
+
+            const endX = startX + Math.cos(hook.angle) * hook.length;
+            const endY = startY + Math.sin(hook.angle) * hook.length;
+
+            // 绳子
+            ctx.strokeStyle = '#8B4513';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(startX, startY);
+            ctx.lineTo(endX, endY);
+            ctx.stroke();
+
+            // 钩子
+            ctx.strokeStyle = '#C0C0C0';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.arc(endX, endY, 12, hook.angle + Math.PI / 4, hook.angle + Math.PI * 1.25);
+            ctx.stroke();
+
+            // 钩子尖
+            ctx.fillStyle = '#C0C0C0';
+            ctx.beginPath();
+            ctx.moveTo(endX + Math.cos(hook.angle + Math.PI / 4) * 12, endY + Math.sin(hook.angle + Math.PI / 4) * 12);
+            ctx.lineTo(endX + Math.cos(hook.angle + Math.PI / 4) * 18, endY + Math.sin(hook.angle + Math.PI / 4) * 18);
+            ctx.lineTo(endX + Math.cos(hook.angle + Math.PI / 4 + 0.3) * 14, endY + Math.sin(hook.angle + Math.PI / 4 + 0.3) * 14);
+            ctx.fill();
+
+            ctx.beginPath();
+            ctx.moveTo(endX + Math.cos(hook.angle + Math.PI * 1.25) * 12, endY + Math.sin(hook.angle + Math.PI * 1.25) * 12);
+            ctx.lineTo(endX + Math.cos(hook.angle + Math.PI * 1.25) * 18, endY + Math.sin(hook.angle + Math.PI * 1.25) * 18);
+            ctx.lineTo(endX + Math.cos(hook.angle + Math.PI * 1.25 - 0.3) * 14, endY + Math.sin(hook.angle + Math.PI * 1.25 - 0.3) * 14);
+            ctx.fill();
+
+            // 绘制抓到的物品
+            if (hook.caughtItem) {
+                drawItem(hook.caughtItem, endX, endY + 15);
+            }
+
+            hook.endX = endX;
+            hook.endY = endY;
+        }
+
+        // 绘制物品
+        function drawItem(item, x, y) {
+            const type = item.type;
+
+            if (type === 'gold_small' || type === 'gold_medium' || type === 'gold_large' || type === 'gold_huge') {
+                // 金矿 - 不规则形状
+                ctx.fillStyle = item.color;
+                ctx.beginPath();
+                const points = 8;
+                for (let i = 0; i < points; i++) {
+                    const angle = (i / points) * Math.PI * 2;
+                    const r = item.radius * (0.8 + Math.sin(angle * 3 + item.id) * 0.2);
+                    const px = x + Math.cos(angle) * r;
+                    const py = y + Math.sin(angle) * r;
+                    if (i === 0) ctx.moveTo(px, py);
+                    else ctx.lineTo(px, py);
+                }
+                ctx.closePath();
+                ctx.fill();
+
+                // 高光
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
+                ctx.beginPath();
+                ctx.arc(x - item.radius * 0.3, y - item.radius * 0.3, item.radius * 0.3, 0, Math.PI * 2);
+                ctx.fill();
+            } else if (type === 'diamond') {
+                // 钻石
+                ctx.fillStyle = item.color;
+                ctx.beginPath();
+                ctx.moveTo(x, y - item.radius);
+                ctx.lineTo(x + item.radius * 0.8, y);
+                ctx.lineTo(x, y + item.radius);
+                ctx.lineTo(x - item.radius * 0.8, y);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
+                ctx.beginPath();
+                ctx.moveTo(x, y - item.radius * 0.5);
+                ctx.lineTo(x + item.radius * 0.3, y);
+                ctx.lineTo(x, y);
+                ctx.lineTo(x - item.radius * 0.3, y);
+                ctx.closePath();
+                ctx.fill();
+            } else if (type === 'stone_small' || type === 'stone_large') {
+                // 石头
+                ctx.fillStyle = item.color;
+                ctx.beginPath();
+                const points = 6;
+                for (let i = 0; i < points; i++) {
+                    const angle = (i / points) * Math.PI * 2 + item.id;
+                    const r = item.radius * (0.9 + Math.sin(angle * 2) * 0.1);
+                    const px = x + Math.cos(angle) * r;
+                    const py = y + Math.sin(angle) * r;
+                    if (i === 0) ctx.moveTo(px, py);
+                    else ctx.lineTo(px, py);
+                }
+                ctx.closePath();
+                ctx.fill();
+
+                // 纹理
+                ctx.strokeStyle = 'rgba(0, 0, 0, 0.2)';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(x - item.radius * 0.3, y - item.radius * 0.3);
+                ctx.lineTo(x + item.radius * 0.2, y + item.radius * 0.2);
+                ctx.stroke();
+            } else if (type === 'mystery') {
+                // 神秘袋
+                ctx.fillStyle = item.color;
+                ctx.beginPath();
+                ctx.moveTo(x, y - item.radius);
+                ctx.quadraticCurveTo(x + item.radius, y - item.radius, x + item.radius * 0.8, y + item.radius * 0.5);
+                ctx.quadraticCurveTo(x, y + item.radius * 1.2, x - item.radius * 0.8, y + item.radius * 0.5);
+                ctx.quadraticCurveTo(x - item.radius, y - item.radius, x, y - item.radius);
+                ctx.fill();
+
+                ctx.fillStyle = '#FFD700';
+                ctx.font = `${item.radius}px Arial`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('?', x, y);
+            }
+        }
+
+        // 绘制所有物品
+        function drawItems() {
+            for (let item of items) {
+                if (!item.caught) {
+                    drawItem(item, item.x, item.y);
+                }
+            }
+        }
+
+        // 检测碰撞
+        function checkCollision() {
+            for (let item of items) {
+                if (item.caught) continue;
+
+                const dx = hook.endX - item.x;
+                const dy = hook.endY - item.y;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+
+                if (dist < item.radius + 15) {
+                    item.caught = true;
+                    hook.caughtItem = item;
+                    hook.state = 'retracting';
+                    return;
+                }
+            }
+        }
+
+        // 粒子效果
+        let particles = [];
+
+        function createParticles(x, y, color) {
+            for (let i = 0; i < 10; i++) {
+                particles.push({
+                    x, y,
+                    vx: (Math.random() - 0.5) * 4,
+                    vy: (Math.random() - 0.5) * 4 - 2,
+                    life: 1,
+                    color: color
+                });
+            }
+        }
+
+        function drawParticles() {
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                ctx.globalAlpha = p.life;
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.globalAlpha = 1;
+
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += 0.1;
+                p.life -= 0.02;
+
+                if (p.life <= 0) {
+                    particles.splice(i, 1);
+                }
+            }
+        }
+
+        // 浮动文字
+        let floatingTexts = [];
+
+        function addFloatingText(x, y, text, color) {
+            floatingTexts.push({ x, y, text, color, life: 1 });
+        }
+
+        function drawFloatingTexts() {
+            for (let i = floatingTexts.length - 1; i >= 0; i--) {
+                const ft = floatingTexts[i];
+                ctx.globalAlpha = ft.life;
+                ctx.fillStyle = ft.color;
+                ctx.font = 'bold 24px Arial';
+                ctx.textAlign = 'center';
+                ctx.strokeStyle = '#000';
+                ctx.lineWidth = 3;
+                ctx.strokeText(ft.text, ft.x, ft.y);
+                ctx.fillText(ft.text, ft.x, ft.y);
+                ctx.globalAlpha = 1;
+
+                ft.y -= 1;
+                ft.life -= 0.015;
+
+                if (ft.life <= 0) {
+                    floatingTexts.splice(i, 1);
+                }
+            }
+        }
+
+        // 更新游戏逻辑
+        function update() {
+            if (gameState !== 'playing' && gameState !== 'pulling') return;
+
+            if (hook.state === 'swinging') {
+                hook.angle += hook.speed * hook.direction;
+
+                // 限制摆动角度
+                if (hook.angle > Math.PI * 0.8 || hook.angle < Math.PI * 0.2) {
+                    hook.direction *= -1;
+                }
+            } else if (hook.state === 'extending') {
+                hook.length += 4;
+
+                // 检测碰撞
+                checkCollision();
+
+                // 到达边界
+                if (hook.endX < 0 || hook.endX > 800 || hook.endY > 600) {
+                    hook.state = 'retracting';
+                }
+
+                if (hook.length > hook.maxLength + 100) {
+                    hook.state = 'retracting';
+                }
+            } else if (hook.state === 'retracting') {
+                const pullSpeed = hook.caughtItem ? (3 / (hook.caughtItem.weight || 1)) * strengthBonus : 5;
+                hook.length -= pullSpeed;
+
+                if (hook.length <= 60) {
+                    hook.length = 60;
+                    hook.state = 'swinging';
+
+                    if (hook.caughtItem) {
+                        const item = hook.caughtItem;
+                        let value = item.value;
+
+                        if (item.type === 'mystery') {
+                            if (value < 0) {
+                                addFloatingText(miner.x, miner.y - 30, `-${Math.abs(value)}`, '#FF6B6B');
+                            } else {
+                                addFloatingText(miner.x, miner.y - 30, `+${value}`, '#FFD700');
+                            }
+                        } else {
+                            addFloatingText(miner.x, miner.y - 30, `+${value}`, '#FFD700');
+                        }
+
+                        score += value;
+                        createParticles(miner.x, miner.y + 30, item.color);
+
+                        // 移除物品
+                        items = items.filter(i => i !== item);
+                        hook.caughtItem = null;
+
+                        updateUI();
+
+                        // 检查是否清空所有物品
+                        if (items.length === 0) {
+                            generateItems();
+                        }
+                    }
+                }
+            }
+        }
+
+        // 绘制游戏
+        function draw() {
+            ctx.clearRect(0, 0, 800, 600);
+
+            drawBackground();
+            drawItems();
+            drawMiner();
+            drawHook();
+            drawParticles();
+            drawFloatingTexts();
+        }
+
+        // 游戏循环
+        function gameLoop() {
+            update();
+            draw();
+            requestAnimationFrame(gameLoop);
+        }
+
+        // 计时器
+        let timerInterval;
+
+        function startTimer() {
+            clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                if (gameState === 'playing' || gameState === 'pulling') {
+                    timeLeft--;
+                    updateUI();
+
+                    if (timeLeft <= 0) {
+                        endLevel();
+                    }
+                }
+            }, 1000);
+        }
+
+        // 更新UI
+        function updateUI() {
+            document.getElementById('score').textContent = score;
+            document.getElementById('level').textContent = level;
+            document.getElementById('time').textContent = timeLeft;
+            document.getElementById('target').textContent = targetScore;
+        }
+
+        // 开始游戏
+        function startGame() {
+            document.getElementById('startScreen').classList.add('hidden');
+            score = 0;
+            level = 1;
+            targetScore = 650;
+            timeLeft = 60;
+            timeBonus = 0;
+            strengthBonus = 1;
+
+            // 重置商店
+            shopItems = {
+                luck: { bought: false, price: 200 },
+                strength: { bought: false, price: 150 },
+                time: { bought: false, price: 100 }
+            };
+
+            hook.state = 'swinging';
+            hook.length = 60;
+            hook.caughtItem = null;
+
+            generateItems();
+            updateUI();
+            gameState = 'playing';
+            startTimer();
+        }
+
+        // 结束关卡
+        function endLevel() {
+            clearInterval(timerInterval);
+            gameState = 'levelComplete';
+
+            if (score >= targetScore) {
+                // 过关
+                document.getElementById('levelScore').textContent = score;
+                document.getElementById('nextTarget').textContent = Math.floor(targetScore * 1.5);
+                document.getElementById('levelCompleteScreen').classList.remove('hidden');
+
+                // 更新商店显示
+                updateShopDisplay();
+            } else {
+                // 游戏结束
+                document.getElementById('finalScore').textContent = score;
+                document.getElementById('finalLevel').textContent = level;
+                document.getElementById('gameOverScreen').classList.remove('hidden');
+            }
+        }
+
+        // 更新商店显示
+        function updateShopDisplay() {
+            for (let key in shopItems) {
+                const el = document.getElementById('shop' + key.charAt(0).toUpperCase() + key.slice(1));
+                if (shopItems[key].bought) {
+                    el.classList.add('bought');
+                } else {
+                    el.classList.remove('bought');
+                }
+            }
+        }
+
+        // 购买物品
+        function buyItem(item) {
+            if (shopItems[item].bought) return;
+            if (score < shopItems[item].price) {
+                alert('金币不足！');
+                return;
+            }
+
+            score -= shopItems[item].price;
+            shopItems[item].bought = true;
+            updateUI();
+            updateShopDisplay();
+
+            if (item === 'time') {
+                timeBonus += 15;
+            } else if (item === 'strength') {
+                strengthBonus = 1.3;
+            }
+        }
+
+        // 下一关
+        function nextLevel() {
+            document.getElementById('levelCompleteScreen').classList.add('hidden');
+            level++;
+            targetScore = Math.floor(targetScore * 1.5);
+            timeLeft = 60 + timeBonus;
+
+            hook.state = 'swinging';
+            hook.length = 60;
+            hook.caughtItem = null;
+
+            generateItems();
+            updateUI();
+            gameState = 'playing';
+            startTimer();
+        }
+
+        // 重新开始
+        function restartGame() {
+            document.getElementById('gameOverScreen').classList.add('hidden');
+            startGame();
+        }
+
+        // 输入处理
+        function handleInput() {
+            if (gameState === 'playing' && hook.state === 'swinging') {
+                gameState = 'pulling';
+                hook.state = 'extending';
+            }
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.code === 'Space') {
+                e.preventDefault();
+                handleInput();
+            }
+        });
+
+        canvas.addEventListener('click', handleInput);
+
+        // 触摸支持
+        canvas.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            handleInput();
+        });
+
+        // 初始化
+        gameLoop();
+    </script>
+</body>
+</html>
