@@ -276,7 +276,7 @@
         const hook = {
             x: 400,
             y: 100,
-            angle: 0,
+            angle: Math.PI / 2,
             length: 60,
             speed: 0.02,
             state: 'swinging', // swinging, extending, retracting
@@ -873,6 +873,8 @@
 
             hook.state = 'swinging';
             hook.length = 60;
+            hook.angle = Math.PI / 2;
+            hook.direction = 1;
             hook.caughtItem = null;
 
             generateItems();
@@ -943,6 +945,8 @@
 
             hook.state = 'swinging';
             hook.length = 60;
+            hook.angle = Math.PI / 2;
+            hook.direction = 1;
             hook.caughtItem = null;
 
             generateItems();
